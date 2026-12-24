@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Has anyone won a case like mine?</title>
+<style>
+  :root { color-scheme: light dark; --line: light-dark(#d5d9d7, #3a403d); --soft: light-dark(#5b6460, #a3ada8);
+          --won: light-dark(#17663a, #7fd6a3); --lost: light-dark(#9a3412, #f5a97f); }
+  body { font: 17px/1.55 system-ui, sans-serif; max-width: 44rem; margin: 0 auto; padding: 2.5rem 1rem 4rem;
+         background: light-dark(#fff, #161a18); color: light-dark(#1b211e, #e8ecea); }
+  h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 .5rem; }
+  h2 { font-size: 1.05rem; margin: .25rem 0 .5rem; }
+  .soft { color: var(--soft); font-size: .9rem; }
+  label { display: block; font-weight: 600; margin: 1.75rem 0 .4rem; }
+  textarea { width: 100%; box-sizing: border-box; font: inherit; padding: .7rem; border: 1px solid var(--soft); border-radius: 6px; }
+  button { font: inherit; font-weight: 600; margin-top: .6rem; padding: .55rem 1.2rem; border: 0; border-radius: 6px;
+           background: light-dark(#17663a, #7fd6a3); color: light-dark(#fff, #10251a); cursor: pointer; }
+  button:disabled { opacity: .6; }
+  article { border-top: 1px solid var(--line); padding: 1.25rem 0; }
+  .won { color: var(--won); font-weight: 700; } .lost { color: var(--lost); font-weight: 700; }
+  summary { cursor: pointer; }
+  h3 { font-size: 1rem; margin: 1rem 0 0; } #explanation p { margin: .3rem 0 .6rem; }
+  sup { line-height: 0; }
+</style>
+</head>
+<body>
+<h1>Has anyone won a case like mine?</h1>
+<p>Search 42,000+ real decisions where independent doctors reviewed a health plan's denial in California.</p>
+
+<form id="form">
+  <label for="text">What was denied, and for what condition?</label>
+  <textarea id="text" rows="4" required minlength="10" maxlength="2000"
+    placeholder="Example: My plan denied Zepbound for weight loss. I have sleep apnea and high blood pressure."></textarea>
+  <span class="soft">Leave out names, ID numbers and other personal details.</span><br>
+  <button>Find similar cases</button>
+</form>
+
+<p id="status" role="status"></p>
+<div id="results"></div>
+
+<p class="soft">Similar cases show what mattered to past reviewers. They don't predict your result, and this isn't legal or
+medical advice. Only denials that reached independent review are included. Source:
+<a href="https://data.chhs.ca.gov/dataset/independent-medical-review-imr-determinations-trend">California Department of
+Managed Health Care</a>, with text shortened.</p>
+
+<script>
+const form = document.getElementById("form"), status = document.getElementById("status"), results = document.getElementById("results");
+
+function add(parent, tag, text, className = "") {
+  const el = parent.appendChild(document.createElement(tag));
+  el.textContent = text;
+  el.className = className;
+  return el;
+}
+
+async function post(url, text) {
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+  });
+  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).detail);
+  return response.json();
+}
+
+function addExplainer(text, cases) {
+  const section = results.appendChild(document.createElement("section"));
+  const button = add(section, "button", "Explain these cases with AI");
+  add(section, "p", "The AI runs on the same computer as this app, so your description isn't sent to another company. This can take a minute.", "soft");
+  const progress = add(section, "p", "");
+  progress.setAttribute("role", "status");
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    progress.textContent = "Reading the cases…";
+    try {
+      const parts = await post("/api/explain", text);
+      const summary = document.createElement("div"), quotes = document.createElement("ol");
+      summary.id = "explanation";
+      quotes.className = "soft";
+      for (const [i, part] of parts.entries()) {
+        if (i === 0 || part.won !== parts[i - 1].won)
+          add(summary, "h3", part.won ? "Why patients won" : "Why patients lost", part.won ? "won" : "lost");
+        const point = add(summary, "p", part.text);
+        for (const source of part.sources) {
+          const c = cases.find((c) => c.ref === source.ref);
+          const item = add(quotes, "li", `“${source.quote.trim()}” `);
+          item.id = `quote-${quotes.children.length}`;
+          add(item, "a", `Case ${source.ref}${c ? (c.won ? ", patient won" : ", patient lost") : ""}`).href = `#case-${source.ref}`;
+          const mark = add(add(point, "sup", ""), "a", `[${quotes.children.length}]`);
+          mark.href = `#${item.id}`;
+        }
+      }
+      section.replaceChildren();
+      add(section, "h2", "What made the difference");
+      section.append(summary);
+      add(section, "p", "Written by AI, so it can be wrong. Check it against the quotes from the cases:", "soft");
+      section.append(quotes);
+    } catch (error) {
+      progress.textContent = typeof error.message === "string" && error.message.includes(" ")
+        ? error.message : "The summary didn't work. Please try again.";
+      button.disabled = false;
+    }
+  });
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = form.querySelector("button");
+  button.disabled = true;
+  results.replaceChildren();
+  status.textContent = "Searching…";
+  try {
+    const text = document.getElementById("text").value;
+    const cases = await post("/api/search", text);
+    status.textContent = cases.length
+      ? `Closest cases found: ${cases.length}. Patients won ${cases.filter((c) => c.won).length}.`
+      : "No similar cases found. Try naming the treatment or medicine that was denied, and the condition it was for.";
+    if (cases.length) addExplainer(text, cases);
+    for (const c of cases) {
+      const card = results.appendChild(document.createElement("article"));
+      card.id = `case-${c.ref}`;
+      add(card, "span", c.won ? "Patient won: denial overturned" : "Patient lost: denial upheld", c.won ? "won" : "lost");
+      add(card, "h2", c.request);
+      const details = card.appendChild(document.createElement("details"));
+      add(details, "summary", "Why the reviewer decided this");
+      add(details, "p", c.reasoning);
+      add(card, "p", `${c.diagnosis} · ${c.treatment_sub} · ${c.year} · Case ${c.ref}`, "soft");
+    }
+  } catch {
+    status.textContent = "The search didn't work. Check your description is at least 10 characters, then try again.";
+  }
+  button.disabled = false;
+});
+</script>
+</body>
+</html>

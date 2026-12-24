@@ -1,0 +1,86 @@
+"""Run: python -m unittest"""
+import io
+import json
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import explain
+import search
+from build import clean
+from search import by_keyword, fuse
+
+
+class Clean(unittest.TestCase):
+    def test_splits_request_and_drops_verdict(self):
+        request, reasoning = clean(
+            "Findings: The physician reviewer found that Nature of Statutory Criteria/Case Summary: "
+            "The patient&#8217;s parent has requested <b>weekly</b> Zepbound.The patient has sleep apnea."
+            "Final Result: The denial should be overturned.Credentials/Qualifications: Board-certified."
+        )
+        self.assertEqual(request, "The patient’s parent has requested weekly Zepbound.")
+        self.assertTrue(reasoning.endswith("sleep apnea."))
+
+    def test_removes_reviewer_prefix_from_request(self):
+        request, _ = clean("Findings: The physician reviewer found that a patient has requested an MRI. It helps.")
+        self.assertEqual(request, "A patient has requested an MRI.")
+
+
+class Search(unittest.TestCase):
+    def test_agreement_between_lists_wins(self):
+        self.assertEqual(fuse([1, 2, 3], [4, 2, 5])[0], 2)
+
+    def test_keyword_search_survives_query_syntax_and_respects_cutoff(self):
+        db = sqlite3.connect(":memory:")
+        db.execute("CREATE VIRTUAL TABLE cases_fts USING fts5(reasoning)")
+        db.executemany("INSERT INTO cases_fts(rowid, reasoning) VALUES (?, ?)", [(0, "knee mri"), (1, "knee mri")])
+        self.assertEqual(by_keyword(db, 'knee" AND (NOT mri*', 5, 1), [0])
+
+    def test_unrelated_cases_are_dropped(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "cases.db"
+            db = sqlite3.connect(path)
+            db.execute("CREATE TABLE cases (id INTEGER PRIMARY KEY, reasoning)")
+            db.executemany("INSERT INTO cases VALUES (?, ?)", [(0, "pizza"), (1, "knee mri"), (2, "knee brace")])
+            db.commit()
+            db.close()
+            scores = {"pizza": search.MIN_SCORE - 1, "knee mri": 1.0, "knee brace": 2.0}
+            with (
+                patch.object(search, "DB", path),
+                patch.object(search, "embed", return_value=[None]),
+                patch.object(search, "vectors", return_value=[None] * 3),
+                patch.object(search, "candidates", return_value=[0, 1, 2]),
+                patch.object(search, "reranker") as reranker,
+            ):
+                reranker.return_value.rerank = lambda query, texts, batch_size: [scores[t] for t in texts]
+                self.assertEqual([c["id"] for c in search.search("knee")], [2, 1])
+
+
+class Explain(unittest.TestCase):
+    CASES = [
+        {"ref": "MN1", "won": 1, "reasoning": "An MRI helps."},
+        {"ref": "MN2", "won": 0, "reasoning": "A patient asked.There were no records."},
+    ]
+
+    def ask(self, lost, done_reason="stop"):
+        content = json.dumps({"won": [{"sentences": ["1.1"], "text": "It helps."}], "lost": lost})
+        reply = io.BytesIO(json.dumps({"message": {"content": content}, "done_reason": done_reason}).encode())
+        with patch("urllib.request.urlopen", return_value=reply):
+            return explain.explain("knee mri", self.CASES)
+
+    def test_each_quote_comes_from_its_case(self):
+        self.assertEqual(self.ask([{"sentences": ["2.2", "2.2"], "text": "Records were missing."}]), [
+            {"won": True, "text": "It helps.", "sources": [{"ref": "MN1", "quote": "An MRI helps."}]},
+            {"won": False, "text": "Records were missing.", "sources": [{"ref": "MN2", "quote": "There were no records."}]},
+        ])
+
+    def test_unfinished_or_wrongly_sourced_answers_are_not_shown(self):
+        for sentences, done_reason in [(["2.2"], "length"), (["9.9"], "stop"), (["1.1"], "stop")]:
+            with self.subTest(sentences), self.assertRaises(explain.NoSummary):
+                self.ask([{"sentences": sentences, "text": "You will win"}], done_reason)
+
+
+if __name__ == "__main__":
+    unittest.main()
