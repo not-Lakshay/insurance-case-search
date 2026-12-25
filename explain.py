@@ -1,11 +1,21 @@
-"""Ask an AI model on this computer why similar cases were won or lost, with a real quote behind each point."""
+"""Ask an AI model why similar cases were won or lost, with a real quote behind each point.
+
+Uses Groq's free online service when GROQ_API_KEY is set, and otherwise Ollama on this computer.
+"""
 import json
+import os
 import urllib.request
 
 from build import SENTENCE_END
 
-URL = "http://localhost:11434/api/chat"  # Ollama
-MODEL = "qwen3.5:4b"
+GROQ_KEY = os.environ.get("GROQ_API_KEY")
+OLLAMA_URL, OLLAMA_MODEL = "http://localhost:11434/api/chat", "qwen3.5:4b"
+GROQ_URL, GROQ_MODEL = "https://api.groq.com/openai/v1/chat/completions", "openai/gpt-oss-20b"
+NOTICE = (
+    "This sends your description and these cases to Groq, a company that runs the AI model."
+    if GROQ_KEY else
+    "The AI runs on the same computer as this app, so your description isn't sent to another company."
+)
 SYSTEM = """You explain past independent medical reviews to someone whose health plan denied their claim. They are \
 probably stressed and have no medical or legal training.
 
@@ -24,6 +34,43 @@ words, without sentence numbers. Explain any medical term or abbreviation you us
 
 class NoSummary(Exception):
     """The model replied, but with nothing we should show."""
+
+
+def ask(messages, schema):
+    """Returns the model's reply as text."""
+    headers = {"Content-Type": "application/json"}
+    if GROQ_KEY:
+        # Groq's firewall blocks Python's default User-Agent.
+        headers |= {"Authorization": f"Bearer {GROQ_KEY}", "User-Agent": "insurance-case-search"}
+        url, body = GROQ_URL, {
+            "model": GROQ_MODEL,
+            "messages": messages,
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": "summary", "strict": True, "schema": schema},
+            },
+            "reasoning_effort": "low",
+            "max_completion_tokens": 2000,
+            "temperature": 0,
+        }
+    else:
+        url, body = OLLAMA_URL, {
+            "model": OLLAMA_MODEL,
+            "messages": messages,
+            "format": schema,
+            "stream": False,
+            "think": False,
+            # Ollama silently cuts prompts longer than num_ctx; the five longest cases together need about 11,000.
+            "options": {"num_ctx": 12288, "num_predict": 1000, "temperature": 0},
+        }
+    request = urllib.request.Request(url, json.dumps(body).encode(), headers)
+    with urllib.request.urlopen(request, timeout=180) as response:
+        reply = json.load(response)
+    choice = reply["choices"][0] if GROQ_KEY else reply
+    stopped = choice["finish_reason" if GROQ_KEY else "done_reason"]
+    if stopped != "stop":
+        raise NoSummary(f"stopped early: {stopped}")
+    return choice["message"]["content"]
 
 
 def explain(question, cases):
@@ -46,29 +93,20 @@ def explain(question, cases):
             "type": "object",
             "properties": {"sentences": chosen, "text": {"type": "string"}},
             "required": ["sentences", "text"],
+            "additionalProperties": False,
         }
         return {"type": "array", "items": point, "minItems": 1, "maxItems": 3}
 
-    body = {
-        "model": MODEL,
-        "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": "\n".join(prompt)}],
-        "format": {
-            "type": "object",
-            "properties": {outcome: points_about(outcome) for outcome in sentences},
-            "required": list(sentences),
-        },
-        "stream": False,
-        "think": False,
-        # Ollama silently cuts prompts longer than num_ctx; the five longest cases together need about 11,000.
-        "options": {"num_ctx": 12288, "num_predict": 1000, "temperature": 0},
+    schema = {
+        "type": "object",
+        "properties": {outcome: points_about(outcome) for outcome in sentences},
+        "required": list(sentences),
+        "additionalProperties": False,
     }
-    request = urllib.request.Request(URL, json.dumps(body).encode(), {"Content-Type": "application/json"})
-    with urllib.request.urlopen(request, timeout=180) as response:
-        reply = json.load(response)
-    if reply.get("done_reason") != "stop":
-        raise NoSummary(f"stopped early: {reply.get('done_reason')}")
+    messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": "\n".join(prompt)}]
+    reply = ask(messages, schema)
     try:
-        answer = json.loads(reply["message"]["content"])
+        answer = json.loads(reply)
         points = [
             {"won": outcome == "won", "text": p["text"], "sources": [found[s] for s in dict.fromkeys(p["sentences"])]}
             for outcome, found in sentences.items()

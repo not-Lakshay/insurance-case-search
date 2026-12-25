@@ -1,8 +1,8 @@
 # Has anyone won a case like mine?
 
 Describe a denied health insurance claim and see the five most similar real cases, who won, and why. An AI model can then
-explain in plain English why patients won or lost, with a real quote behind each point. Everything runs free on your own
-computer.
+explain in plain English why patients won or lost, with a real quote behind each point. Everything runs free, on your own
+computer or online.
 It searches about 42,600 decisions by independent doctors, published by California's Department of Managed Health Care.
 
 ## Run it
@@ -18,15 +18,25 @@ python -m uvicorn app:app --port 8001    # then open http://localhost:8001
 For the AI summaries, install [Ollama](https://ollama.com/download) and run `ollama pull qwen3.5:4b` once (3.3 GB). It is
 free and needs no account or key. Without it, search still works and the page says the AI isn't available.
 
+### Put it online for free
+
+`render.yaml` sets up free hosting on [Render](https://render.com), with the AI summaries written by
+[Groq](https://console.groq.com)'s free service instead of Ollama. Neither needs a card. In Render, choose New > Blueprint,
+pick this repository and paste a Groq key when asked for `GROQ_API_KEY`.
+
+Tested under the free plan's limits (512 MB of memory, a tenth of a processor): a search takes 6-7 seconds, or about 19 for
+the first. Four at once took about 33 seconds. Render also puts the site to sleep after 15 quiet minutes and takes about a
+minute to wake it.
+
 `python -m unittest` runs the tests. `python evaluate.py` measures search quality.
 
 ## How it works
 
 1. `build.py` cleans each report, separates the request from the reasoning, and drops the verdict boilerplate.
 2. `search.py` searches two ways: by keyword (SQLite full-text search, BM25) and by meaning (embeddings and cosine
-   similarity). It merges the two lists with reciprocal rank fusion, then a cross-encoder rereads the top 50 against the
+   similarity). It merges the two lists with reciprocal rank fusion, then a cross-encoder rereads the top 10 against the
    question and picks the best five.
-3. `explain.py` sends the five cases, with every sentence numbered, to a small AI model running in Ollama, only when the
+3. `explain.py` sends the five cases, with every sentence numbered, to a small AI model (Ollama, or Groq online), only when the
    user clicks "Explain these cases with AI". The model must reply with sentence numbers, and the app looks up the quotes,
    so quotes can't be invented. Points about won cases can only use sentences from won cases, and the same for lost ones.
 4. `app.py` serves the page and the API.
@@ -41,15 +51,16 @@ wording, diagnosis) that California's staff filed each case under, which the sea
 | Keyword | 56.1% | 40.4% |
 | Meaning | 53.7% | 55.6% |
 | Both | 53.3% | 55.6% |
-| **Both, then reranked (used in the app)** | **56.0%** | **58.8%** |
+| **Both, then reranked (used in the app)** | **54.9%** | **58.0%** |
 
 - **One test wasn't enough.** Clinical wording alone made keyword search look best. Everyday wording, which is how real
   users write, shows it is the weakest.
-- **Reranking's gain is small and not yet certain:** +3.2 points, give or take 3.3 (one standard error), on everyday
-  wording. A trial on 120 separate clinical cases showed a small loss instead (-1.8, give or take 1.8).
-- **Reranking also spots unrelated questions**, so the app can say it found nothing. It gave results for all 50 real
-  questions and turned away 8 of 10 unrelated ones. The cutoff was
-  adjusted using these same questions, so expect slightly worse on new ones.
+- **Reranking's gain is small and not yet certain:** about 2 points on each test, too few to be sure with 50 questions.
+- **Reranking 10 cases is enough.** Reranking 50 scored 56.0% and 58.8%, within the noise, for five times the work. That
+  saving is what makes free hosting possible.
+- **Reranking also spots unrelated questions**, so the app can say it found nothing. It turned away 8 of 10 unrelated
+  questions, but also 1 of 50 real ones ("camera down my throat to look at my stomach"). The cutoff was adjusted using these
+  same questions, so expect slightly worse on new ones.
 - **Similar cases don't predict who wins.** Guessing from the top 5 is right 77.0% of the time; always guessing the more
   common outcome is right 76.8% of the time.
 - **Boilerplate matters.** On 500 separate cases, removing "has requested authorization and coverage for" from the query
@@ -67,7 +78,11 @@ more and mostly listed facts. The first summary after a break takes 20-25 second
 - **Real quotes don't guarantee a right summary.** In 8 test summaries (29 points), read by hand once, 2 points weren't
   backed by their quotes. One had it backwards: it listed a stress fracture as a reason for a knee MRI when the quote says
   the opposite.
-- There is no rate limit on summaries, so add one before putting this online.
+- Online, each person gets 10 summaries an hour, and Groq's free plan allows about 100 a day for everyone together. The
+  person limit goes by network address, which can be faked.
+- Online, descriptions go to Groq. It says it doesn't keep them by default but may log some for up to 30 days to investigate
+  faults or abuse.
+- The checks of summary quality above used the local model, not Groq's.
 - Similar cases are not a prediction, and this is not legal or medical advice.
 
 Data: [Independent Medical Review Determinations](https://data.chhs.ca.gov/dataset/independent-medical-review-imr-determinations-trend),

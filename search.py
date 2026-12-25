@@ -1,8 +1,9 @@
-"""Find past cases similar to a description: keyword and meaning search pick 50, a reranker picks the best."""
+"""Find past cases similar to a description: keyword and meaning search pick 10, a reranker picks the best."""
+import os
 import re
 import sqlite3
 import time
-from functools import cache
+from functools import cache, lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -15,20 +16,22 @@ RERANKER = "Xenova/ms-marco-MiniLM-L-6-v2"
 # Reranker scores run from about -11 (unrelated) to +6. In everyday_questions.csv the worst real question scored -9.2.
 # Set low on purpose: hiding a real person's cases is worse than showing a silly match.
 MIN_SCORE = -10
+# None uses every core. A free host with a fraction of one core needs 1.
+THREADS = int(os.environ.get("MODEL_THREADS", 0)) or None
 
 
 @cache
 def model():
     from fastembed import TextEmbedding
 
-    return TextEmbedding(MODEL, cache_dir=str(DATA / "models"))
+    return TextEmbedding(MODEL, cache_dir=str(DATA / "models"), threads=THREADS)
 
 
 @cache
 def reranker():
     from fastembed.rerank.cross_encoder import TextCrossEncoder
 
-    return TextCrossEncoder(RERANKER, cache_dir=str(DATA / "models"))
+    return TextCrossEncoder(RERANKER, cache_dir=str(DATA / "models"), threads=THREADS)
 
 
 @cache
@@ -74,7 +77,8 @@ def fuse(*rankings):
 
 
 def candidates(db, query, query_vector, before_id):
-    return fuse(by_keyword(db, query, 50, before_id), by_meaning(query_vector, 50, before_id))[:50]
+    # Reranking 10 instead of 50 is five times less work and found relevant cases about as often.
+    return fuse(by_keyword(db, query, 50, before_id), by_meaning(query_vector, 50, before_id))[:10]
 
 
 def rerank(db, query, ids):
@@ -85,6 +89,7 @@ def rerank(db, query, ids):
     return sorted(((float(score), i) for score, (i, _) in zip(scores, texts)), reverse=True)
 
 
+@lru_cache(maxsize=16)  # The AI summary asks for the same search again a moment later.
 def search(query, k=5):
     db = sqlite3.connect(DB)
     try:

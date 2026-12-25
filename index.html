@@ -67,7 +67,7 @@ async function post(url, text) {
 function addExplainer(text, cases) {
   const section = results.appendChild(document.createElement("section"));
   const button = add(section, "button", "Explain these cases with AI");
-  add(section, "p", "The AI runs on the same computer as this app, so your description isn't sent to another company. This can take a minute.", "soft");
+  add(section, "p", "{{AI_NOTICE}} This can take a minute.", "soft");
   const progress = add(section, "p", "");
   progress.setAttribute("role", "status");
   button.addEventListener("click", async () => {

@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import app
 import explain
 import search
 from build import clean
@@ -80,6 +81,22 @@ class Explain(unittest.TestCase):
         for sentences, done_reason in [(["2.2"], "length"), (["9.9"], "stop"), (["1.1"], "stop")]:
             with self.subTest(sentences), self.assertRaises(explain.NoSummary):
                 self.ask([{"sentences": sentences, "text": "You will win"}], done_reason)
+
+    def test_groq_replies_are_read_the_same_way(self):
+        content = json.dumps({"won": [{"sentences": ["1.1"], "text": "It helps."}]})
+        reply = io.BytesIO(json.dumps({"choices": [{"message": {"content": content}, "finish_reason": "stop"}]}).encode())
+        with patch.object(explain, "GROQ_KEY", "test"), patch("urllib.request.urlopen", return_value=reply) as urlopen:
+            points = explain.explain("knee mri", self.CASES[:1])
+        self.assertEqual(points[0]["sources"], [{"ref": "MN1", "quote": "An MRI helps."}])
+        self.assertEqual(urlopen.call_args[0][0].full_url, explain.GROQ_URL)
+
+
+class RateLimit(unittest.TestCase):
+    def test_each_person_has_an_hourly_limit(self):
+        with patch.object(app, "recent", app.defaultdict(list)):
+            self.assertEqual([app.allow("a", 0) for _ in range(11)], [True] * 10 + [False])
+            self.assertTrue(app.allow("b", 0))
+            self.assertTrue(app.allow("a", 3600))
 
 
 if __name__ == "__main__":
