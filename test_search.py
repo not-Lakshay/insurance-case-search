@@ -91,6 +91,15 @@ class Explain(unittest.TestCase):
         self.assertEqual(points[0]["sources"], [{"ref": "MN1", "quote": "An MRI helps."}])
         self.assertEqual(urlopen.call_args[0][0].full_url, explain.GROQ_URL)
 
+    def test_long_groq_replies_are_trimmed_not_refused(self):
+        case = {"ref": "MN1", "won": 1, "reasoning": "An MRI helps.The knee hurts.The brace failed."}
+        content = json.dumps({"won": [{"sentences": ["1.1", "1.2", "1.3"], "text": "It helps."}] * 5})
+        reply = io.BytesIO(json.dumps({"choices": [{"message": {"content": content}, "finish_reason": "stop"}]}).encode())
+        with patch.object(explain, "GROQ_KEY", "test"), patch("urllib.request.urlopen", return_value=reply) as urlopen:
+            points = explain.explain("knee mri", [case])
+        self.assertEqual([len(p["sources"]) for p in points], [2, 2, 2])
+        self.assertNotIn(b"maxItems", urlopen.call_args[0][0].data)
+
     def test_the_reason_for_a_refused_request_is_kept(self):
         body = io.BytesIO(b'{"error": {"message": "limit reached"}}')
         error = urllib.error.HTTPError("url", 429, "Too Many Requests", {}, body)
