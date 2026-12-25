@@ -4,48 +4,172 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Has anyone won a case like mine?</title>
+<meta name="description" content="Search 42,573 real decisions on denied health insurance claims, and see why patients won or lost.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' rx='1.6' fill='%230d2320'/%3E%3Crect x='2.5' y='2.5' width='3' height='3' fill='%23f4b73f'/%3E%3C/svg%3E">
+<link rel="preload" href="/static/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-  :root { color-scheme: light dark; --line: light-dark(#d5d9d7, #3a403d); --soft: light-dark(#5b6460, #a3ada8);
-          --won: light-dark(#17663a, #7fd6a3); --lost: light-dark(#9a3412, #f5a97f); }
-  body { font: 17px/1.55 system-ui, sans-serif; max-width: 44rem; margin: 0 auto; padding: 2.5rem 1rem 4rem;
-         background: light-dark(#fff, #161a18); color: light-dark(#1b211e, #e8ecea); }
-  h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 .5rem; }
-  h2 { font-size: 1.05rem; margin: .25rem 0 .5rem; }
-  .soft { color: var(--soft); font-size: .9rem; }
-  label { display: block; font-weight: 600; margin: 1.75rem 0 .4rem; }
-  textarea { width: 100%; box-sizing: border-box; font: inherit; padding: .7rem; border: 1px solid var(--soft); border-radius: 6px; }
-  button { font: inherit; font-weight: 600; margin-top: .6rem; padding: .55rem 1.2rem; border: 0; border-radius: 6px;
-           background: light-dark(#17663a, #7fd6a3); color: light-dark(#fff, #10251a); cursor: pointer; }
-  button:disabled { opacity: .6; }
-  article { border-top: 1px solid var(--line); padding: 1.25rem 0; }
-  .won { color: var(--won); font-weight: 700; } .lost { color: var(--lost); font-weight: 700; }
-  summary { cursor: pointer; }
-  h3 { font-size: 1rem; margin: 1rem 0 0; } #explanation p { margin: .3rem 0 .6rem; }
-  sup { line-height: 0; }
+  @font-face { font-family: "Instrument Sans"; font-weight: 400 700; font-display: swap; src: url(/static/instrument-sans.woff2) format("woff2"); }
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#f5f8f7, #101917); --raised: light-dark(#fff, #18231f); --text: light-dark(#12211e, #e8efec);
+    --soft: light-dark(#4f625d, #9db0aa); --line: light-dark(#d3dedb, #2b3a36);
+    --lit: #f4b73f; --ink: #0d2320;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    interpolate-size: allow-keywords;
+  }
+  html { scrollbar-gutter: stable; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 1.0625rem/1.55 "Instrument Sans", system-ui, sans-serif; background: var(--page); color: var(--text); }
+  h1, h2, h3, p, ol { margin: 0; }
+  h1 { font-size: clamp(2.3rem, 4.6vw, 4.1rem); font-weight: 560; line-height: 1.03; letter-spacing: -.022em; text-wrap: balance; }
+  a { color: inherit; text-underline-offset: .18em; }
+  [tabindex="-1"]:focus { outline: none; }
+  :focus-visible { outline: 3px solid var(--lit); outline-offset: 3px; }
+  .soft { color: var(--soft); font-size: .95rem; }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 42vw; }
+  .main { padding: clamp(2rem, 6vh, 4.5rem) clamp(1.25rem, 4vw, 4.5rem) 3rem; }
+  .main > * { max-width: 44rem; }
+  .lead { margin-top: 1.1rem; font-size: 1.15rem; color: var(--soft); max-width: 36rem; text-wrap: pretty; }
+
+  label { display: block; font-weight: 600; margin: 2rem 0 .5rem; }
+  textarea { width: 100%; min-height: 7.6rem; font: inherit; color: inherit; padding: .9rem 1rem; resize: vertical;
+             background: var(--raised); border: 1px solid var(--soft); border-radius: 10px; }
+  textarea::placeholder { color: var(--soft); opacity: 1; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; margin-top: .75rem; }
+  button { font: inherit; color: inherit; cursor: pointer; transition: transform 140ms var(--ease-out), background-color 160ms ease; }
+  button:active:not(:disabled) { transform: scale(.97); }
+  button:disabled { cursor: progress; opacity: .65; }
+  .primary { font-weight: 600; padding: .75rem 1.4rem; border: 0; border-radius: 10px;
+             background: light-dark(#12211e, #e8efec); color: light-dark(#fff, #12211e); }
+  .examples { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: 1.5rem; }
+  .examples button { padding: .45rem .85rem; font-size: .95rem; background: none; border: 1px solid var(--line); border-radius: 8px; }
+
+  .wall { position: sticky; top: 0; height: 100vh; height: 100dvh; background: var(--ink); color: #dfe9e6;
+          display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 1rem; padding: 1.5rem 1.5rem 1.5rem 4rem; }
+  .wall p { font-size: .95rem; line-height: 1.45; text-wrap: pretty; }
+  .wall b { color: var(--lit); font-weight: 600; }
+  .field { position: relative; }
+  .field canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .year { position: absolute; right: calc(100% + .6rem); font-size: .85rem; line-height: 1; transform: translateY(-15%); color: #a9beb8; }
+  .match { position: absolute; width: 1.7rem; height: 1.7rem; margin: -.85rem; display: grid; place-items: center; border-radius: 50%;
+           font-size: .9rem; font-weight: 700; text-decoration: none; background: #fff; color: var(--ink);
+           box-shadow: 0 0 0 4px rgb(13 35 32 / .85); transition: transform 180ms var(--ease-out);
+           animation: land 420ms var(--ease-out) calc(var(--i) * 70ms) backwards; }
+  .match::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--lit); opacity: 0;
+                  animation: ring 900ms var(--ease-out) calc(var(--i) * 70ms + 120ms); }
+  .match.won { background: var(--lit); }
+  .match.on { transform: scale(1.4); z-index: 2; }
+
+  #status { margin-top: 2.25rem; scroll-margin-top: 1.5rem; }
+  #status:empty { display: none; }
+  .tally { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; font-size: clamp(1.5rem, 2.4vw, 2rem); font-weight: 560;
+           line-height: 1.15; letter-spacing: -.012em; }
+
+  .panel { margin-top: 1.25rem; padding: 1.25rem; background: var(--raised); border: 1px solid var(--line); border-radius: 14px; }
+  .panel .soft { margin-top: .75rem; }
+  .working { margin-top: .75rem; }
+  .working:empty { display: none; }
+  .busy { animation: breathe 1.4s ease-in-out infinite; }
+  .panel h2 { font-size: 1.35rem; font-weight: 600; line-height: 1.25; }
+  #explanation { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1.5rem 2rem; margin-top: 1rem; }
+  #explanation > div { animation: rise 420ms var(--ease-out) backwards; }
+  #explanation > div + div { animation-delay: 80ms; }
+  #explanation p { margin-top: .7rem; }
+  sup { line-height: 0; font-size: .78em; } sup a { padding: .3em .1em; }
+  .quotes { padding-left: 1.5rem; } .quotes li { margin-top: .6rem; }
+  .quotes li:target { color: var(--text); text-decoration: underline var(--lit) 3px; }
+
+  .verdict { display: inline-block; font-size: .95rem; font-weight: 600; line-height: 1.2; padding: .3rem .6rem; border-radius: 6px; border: 1.5px solid; }
+  .verdict.won { background: var(--lit); border-color: var(--lit); color: var(--ink); }
+  .verdict.lost { border-color: var(--soft); color: var(--text); }
+  article { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr); gap: 0 .9rem; padding: 1.6rem 0; border-bottom: 1px solid var(--line);
+            scroll-margin-top: 1rem; animation: rise 420ms var(--ease-out) calc(var(--i) * 60ms) backwards; }
+  article > div { min-width: 0; }
+  .number { width: 2.2rem; height: 2.2rem; display: grid; place-items: center; border-radius: 50%; font-weight: 700;
+            border: 1.5px solid var(--soft); transition: background-color 160ms ease, color 160ms ease; }
+  article.on .number { background: var(--text); color: var(--page); }
+  article h2 { font-size: 1.2rem; font-weight: 600; line-height: 1.35; margin: .7rem 0 .35rem; overflow-wrap: anywhere; }
+  summary { cursor: pointer; font-weight: 600; padding: .4rem 0; width: fit-content; }
+  details { margin-top: .5rem; }
+  details p { max-width: 65ch; }
+  details::details-content { height: 0; overflow: clip; transition: height 240ms var(--ease-out), content-visibility 240ms allow-discrete; }
+  details[open]::details-content { height: auto; }
+
+  footer { margin-top: 3rem; } footer p + p { margin-top: .75rem; }
+
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes land { from { opacity: 0; transform: scale(.9) translateY(-10px); } }
+  @keyframes ring { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(3.2); } }
+  @keyframes breathe { 50% { opacity: .45; } }
+  @keyframes fade { from { opacity: 0; } }
+
+  @media (hover: hover) and (pointer: fine) {
+    .primary:hover:not(:disabled) { background: light-dark(#29413b, #fff); }
+    .examples button:hover:not(:disabled) { background: var(--raised); }
+  }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .main { display: contents; }
+    .main > * { margin-inline: 1.25rem; }
+    .top { margin-top: 2rem; }
+    .wall { position: relative; height: 25rem; margin: 2rem 0 0; padding: 1.25rem 1.25rem 1.25rem 3.5rem; order: 1; max-width: none; }
+    #status, #results, footer { order: 2; }
+    footer { margin-bottom: 2rem; }
+    .main > #results { margin-inline: 1.25rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    article, .match, #explanation > div { animation-name: fade; }
+    .match::after, .busy { animation: none; }
+    .match, button { transition: none; }
+    details::details-content { transition: none; }
+  }
 </style>
 </head>
 <body>
-<h1>Has anyone won a case like mine?</h1>
-<p>Search 42,000+ real decisions where independent doctors reviewed a health plan's denial in California.</p>
-
-<form id="form">
-  <label for="text">What was denied, and for what condition?</label>
-  <textarea id="text" rows="4" required minlength="10" maxlength="2000"
-    placeholder="Example: My plan denied Zepbound for weight loss. I have sleep apnea and high blood pressure."></textarea>
-  <span class="soft">Leave out names, ID numbers and other personal details.</span><br>
-  <button>Find similar cases</button>
-</form>
-
-<p id="status" role="status"></p>
-<div id="results"></div>
-
-<p class="soft">Similar cases show what mattered to past reviewers. They don't predict your result, and this isn't legal or
-medical advice. Only denials that reached independent review are included. Source:
-<a href="https://data.chhs.ca.gov/dataset/independent-medical-review-imr-determinations-trend">California Department of
-Managed Health Care</a>, with text shortened.</p>
+<div class="layout">
+  <main class="main">
+    <div class="top">
+      <h1>Has anyone won a case like mine?</h1>
+      <p class="lead">Describe the care your health plan refused to cover. See how independent doctors in California decided the closest real cases, and why.</p>
+      <form id="form">
+        <label for="text">What was denied, and for what condition?</label>
+        <textarea id="text" required minlength="10" maxlength="2000"
+          placeholder="My plan denied Zepbound for weight loss. I have sleep apnea and high blood pressure."></textarea>
+        <div class="actions">
+          <button class="primary">Find similar cases</button>
+          <span class="soft">Leave out names and ID numbers.</span>
+        </div>
+        <div class="examples" id="examples">
+          <span class="soft">Or try</span>
+          <button type="button" data-text="They won't cover an MRI for my knee pain">Knee MRI</button>
+          <button type="button" data-text="My plan denied Zepbound for weight loss. I have sleep apnea.">Weight loss medicine</button>
+          <button type="button" data-text="breathing machine for sleeping">Sleep apnea machine</button>
+          <button type="button" data-text="My son has autism and they cut his therapy hours">Autism therapy</button>
+        </div>
+      </form>
+    </div>
+    <div id="status" role="status"></div>
+    <div id="results"></div>
+    <footer class="soft">
+      <p>Similar cases show what mattered to past reviewers. They don't predict your result, and this isn't legal or medical
+      advice. Only denials that reached independent review are included.</p>
+      <p>Source: <a href="https://data.chhs.ca.gov/dataset/independent-medical-review-imr-determinations-trend">California
+      Department of Managed Health Care</a>, with text shortened. <a href="https://github.com/not-Lakshay/insurance-case-search">See
+      the code and test results</a>.</p>
+    </footer>
+  </main>
+  <aside class="wall" id="wall" aria-label="Every decision in the search">
+    <p id="legend">Every mark is one real decision. <b>Lit marks</b> are cases the patient won.</p>
+    <div class="field" id="field"><canvas aria-hidden="true"></canvas></div>
+    <p id="trend">&nbsp;</p>
+  </aside>
+</div>
 
 <script>
-const form = document.getElementById("form"), status = document.getElementById("status"), results = document.getElementById("results");
+const $ = (id) => document.getElementById(id);
+const form = $("form"), status = $("status"), results = $("results"), field = $("field");
+const calm = matchMedia("(prefers-reduced-motion: reduce)"), narrow = matchMedia("(max-width: 900px)");
 
 function add(parent, tag, text, className = "") {
   const el = parent.appendChild(document.createElement(tag));
@@ -64,24 +188,153 @@ async function post(url, text) {
   return response.json();
 }
 
+// The wall: every decision, oldest at the top, drawn once bright and once dim. Each frame only copies those two pictures.
+const wall = {
+  canvas: field.querySelector("canvas"), won: null, matches: [], mode: "intro", since: 0, frame: 0,
+
+  async load() {
+    const data = await (await fetch("/api/wall")).json();
+    const bytes = Uint8Array.from(atob(data.won), (c) => c.charCodeAt(0));
+    this.won = Uint8Array.from({ length: data.count }, (_, i) => (bytes[i >> 3] >> (7 - (i & 7))) & 1);
+    this.years = data.years;
+    const rate = (year) => {
+      const at = data.years.findIndex(([y]) => y === year);
+      const cases = this.won.subarray(data.years[at][1], data.years[at + 1]?.[1]);
+      return Math.round((100 * cases.reduce((a, b) => a + b, 0)) / cases.length);
+    };
+    $("legend").firstChild.textContent = `Every mark is one of ${data.count.toLocaleString("en")} real decisions. `;
+    $("trend").textContent = `It gets brighter with time: patients won ${rate(2005)}% of these cases in 2005 and ${rate(2025)}% in 2025.`;
+    new ResizeObserver(() => this.build()).observe(field);
+  },
+
+  place(i) {
+    return [(i % this.columns + .5) * this.cell, (Math.floor(i / this.columns) + .5) * this.cell];
+  },
+
+  build() {
+    const { width, height } = field.getBoundingClientRect(), scale = Math.min(devicePixelRatio || 1, 2);
+    if (!width || !height) return;
+    this.width = width; this.height = height; this.scale = scale;
+    // The biggest square that fits every decision.
+    this.cell = Math.sqrt((width * height) / this.won.length);
+    while (Math.floor(width / this.cell) * Math.floor(height / this.cell) < this.won.length) this.cell *= .998;
+    this.columns = Math.floor(width / this.cell);
+    const draw = (lit, unlit) => {
+      const picture = document.createElement("canvas");
+      picture.width = width * scale; picture.height = height * scale;
+      const pen = picture.getContext("2d"), size = this.cell * .74;
+      pen.scale(scale, scale);
+      for (const [value, color] of [[0, unlit], [1, lit]]) {
+        pen.fillStyle = color;
+        this.won.forEach((w, i) => {
+          if (w === value) { const [x, y] = this.place(i); pen.fillRect(x - size / 2, y - size / 2, size, size); }
+        });
+      }
+      return picture;
+    };
+    this.bright = draw("#f4b73f", "#2b4c46");
+    this.dim = draw("#7a6433", "#1f3a35");
+    this.canvas.width = width * scale; this.canvas.height = height * scale;
+    field.querySelectorAll(".year").forEach((el) => el.remove());
+    for (const [year, start] of this.years) if (year % 5 === 0) {
+      const el = add(field, "span", year, "year");
+      el.style.top = `${this.place(start)[1]}px`;
+    }
+    this.mark(this.matches, false);
+    this.play(this.mode, this.since);
+  },
+
+  play(mode, since = performance.now()) {
+    this.mode = mode; this.since = since;
+    cancelAnimationFrame(this.frame);
+    if (this.bright) this.paint(performance.now());
+  },
+
+  // Copies the rows between two heights (0 to 1) of a picture onto the wall.
+  copy(picture, from, to) {
+    const y = Math.max(0, Math.round(from * picture.height)), h = Math.min(picture.height, Math.round(to * picture.height)) - y;
+    if (h > 0) this.pen.drawImage(picture, 0, y, picture.width, h, 0, y, picture.width, h);
+  },
+
+  paint(now) {
+    this.pen ??= this.canvas.getContext("2d");
+    this.pen.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    const t = Math.max(0, now - this.since);
+    let moving = false;
+    if (this.mode === "intro" && t < 1100 && !calm.matches) {
+      this.copy(this.dim, 0, 1);
+      this.copy(this.bright, 0, 1 - (1 - t / 1100) ** 3);
+      moving = true;
+    } else if (this.mode === "search") {
+      this.copy(this.dim, 0, 1);
+      if (!calm.matches) {
+        const middle = .5 - .5 * Math.cos((t / 1500) * Math.PI);
+        this.copy(this.bright, middle - .09, middle + .09);
+        moving = true;
+      }
+    } else {
+      this.copy(this.mode === "found" ? this.dim : this.bright, 0, 1);
+    }
+    if (moving) this.frame = requestAnimationFrame((n) => this.paint(n));
+  },
+
+  mark(cases, fresh = true) {
+    this.matches = cases;
+    field.querySelectorAll(".match").forEach((el) => el.remove());
+    if (!this.bright) return;
+    const taken = [];
+    cases.forEach((c, i) => {
+      const el = add(field, "a", i + 1, `match${c.won ? " won" : ""}`);
+      let [x, y] = this.place(c.id);
+      // Slide sideways, never up or down, so numbers don't cover each other but stay on their year.
+      const step = x > this.width / 2 ? -4 : 4;
+      while (taken.some(([a, b]) => Math.hypot(a - x, b - y) < 34)) x += step;
+      taken.push([x, y]);
+      el.href = `#case-${c.ref}`;
+      el.ariaLabel = `Case ${i + 1}, ${c.year}, patient ${c.won ? "won" : "lost"}`;
+      el.style.cssText = `left:${x}px;top:${y}px;--i:${i}`;
+      if (!fresh) el.style.animation = "none";
+      link(el, c.ref);
+    });
+  },
+};
+
+// Pointing at a result lights its place on the wall, and the other way round.
+function link(el, ref) {
+  const set = (on) => {
+    $(`case-${ref}`)?.classList.toggle("on", on);
+    field.querySelector(`[href="#case-${ref}"]`)?.classList.toggle("on", on);
+  };
+  for (const event of ["pointerenter", "focusin"]) el.addEventListener(event, () => set(true));
+  for (const event of ["pointerleave", "focusout"]) el.addEventListener(event, () => set(false));
+}
+
+function verdict(parent, won, text) {
+  return add(parent, "span", text, `verdict ${won ? "won" : "lost"}`);
+}
+
 function addExplainer(text, cases) {
-  const section = results.appendChild(document.createElement("section"));
-  const button = add(section, "button", "Explain these cases with AI");
-  add(section, "p", "{{AI_NOTICE}} This can take a minute.", "soft");
-  const progress = add(section, "p", "");
+  const section = add(results, "section", "", "panel");
+  const button = add(section, "button", "Explain these results with AI", "primary");
+  add(section, "p", "{{AI_NOTICE}}", "soft");
+  const progress = add(section, "p", "", "working");
   progress.setAttribute("role", "status");
   button.addEventListener("click", async () => {
     button.disabled = true;
-    progress.textContent = "Reading the cases…";
+    progress.classList.add("busy");
+    progress.textContent = "Reading the cases. This can take a minute.";
     try {
       const parts = await post("/api/explain", text);
       const summary = document.createElement("div"), quotes = document.createElement("ol");
       summary.id = "explanation";
-      quotes.className = "soft";
+      quotes.className = "soft quotes";
+      let side;
       for (const [i, part] of parts.entries()) {
-        if (i === 0 || part.won !== parts[i - 1].won)
-          add(summary, "h3", part.won ? "Why patients won" : "Why patients lost", part.won ? "won" : "lost");
-        const point = add(summary, "p", part.text);
+        if (i === 0 || part.won !== parts[i - 1].won) {
+          side = add(summary, "div", "");
+          verdict(add(side, "h3", ""), part.won, part.won ? "Why patients won" : "Why patients lost");
+        }
+        const point = add(side, "p", part.text);
         for (const source of part.sources) {
           const c = cases.find((c) => c.ref === source.ref);
           const item = add(quotes, "li", `“${source.quote.trim()}” `);
@@ -89,49 +342,85 @@ function addExplainer(text, cases) {
           add(item, "a", `Case ${source.ref}${c ? (c.won ? ", patient won" : ", patient lost") : ""}`).href = `#case-${source.ref}`;
           const mark = add(add(point, "sup", ""), "a", `[${quotes.children.length}]`);
           mark.href = `#${item.id}`;
+          mark.addEventListener("click", () => { quotes.closest("details").open = true; });
         }
       }
       section.replaceChildren();
-      add(section, "h2", "What made the difference");
+      const title = add(section, "h2", "What made the difference");
+      title.tabIndex = -1;
       section.append(summary);
-      add(section, "p", "Written by AI, so it can be wrong. Check it against the quotes from the cases:", "soft");
-      section.append(quotes);
+      add(section, "p", "Written by AI, so it can be wrong. Check it against the quotes from the cases.", "soft");
+      const details = add(section, "details", "");
+      add(details, "summary", `Show the ${quotes.children.length} quotes`);
+      details.append(quotes);
+      title.focus({ preventScroll: true });
     } catch (error) {
       progress.textContent = typeof error.message === "string" && error.message.includes(" ")
         ? error.message : "The summary didn't work. Please try again.";
+      progress.classList.remove("busy");
       button.disabled = false;
     }
   });
 }
 
+function show(el) {
+  el.scrollIntoView({ block: "start", behavior: calm.matches ? "auto" : "smooth" });
+}
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const button = form.querySelector("button");
-  button.disabled = true;
+  const buttons = form.querySelectorAll("button");
+  buttons.forEach((b) => { b.disabled = true; });
   results.replaceChildren();
-  status.textContent = "Searching…";
+  wall.mark([]);
+  wall.play("search");
+  status.replaceChildren();
+  add(status, "p", "Comparing your description with every decision…", "busy");
+  if (narrow.matches) show($("wall"));
   try {
-    const text = document.getElementById("text").value;
+    const text = $("text").value;
     const cases = await post("/api/search", text);
-    status.textContent = cases.length
-      ? `Closest cases found: ${cases.length}. Patients won ${cases.filter((c) => c.won).length}.`
-      : "No similar cases found. Try naming the treatment or medicine that was denied, and the condition it was for.";
-    if (cases.length) addExplainer(text, cases);
-    for (const c of cases) {
-      const card = results.appendChild(document.createElement("article"));
+    status.replaceChildren();
+    if (cases.length) {
+      const won = cases.filter((c) => c.won).length;
+      add(status, "p", `Patients won ${won} of the ${cases.length} closest cases.`, "tally");
+      addExplainer(text, cases);
+    } else {
+      add(status, "p", "No similar cases found. Try naming the treatment or medicine that was denied, and the condition it was for.");
+    }
+    cases.forEach((c, i) => {
+      const card = add(results, "article", "");
       card.id = `case-${c.ref}`;
-      add(card, "span", c.won ? "Patient won: denial overturned" : "Patient lost: denial upheld", c.won ? "won" : "lost");
-      add(card, "h2", c.request);
-      const details = card.appendChild(document.createElement("details"));
+      card.style.setProperty("--i", i);
+      add(card, "span", i + 1, "number");
+      const body = add(card, "div", "");
+      verdict(body, c.won, c.won ? "Patient won, denial overturned" : "Patient lost, denial upheld");
+      add(body, "h2", c.request);
+      add(body, "p", `${c.treatment_sub}, ${c.diagnosis}, ${c.year}. Case ${c.ref}`, "soft");
+      const details = add(body, "details", "");
       add(details, "summary", "Why the reviewer decided this");
       add(details, "p", c.reasoning);
-      add(card, "p", `${c.diagnosis} · ${c.treatment_sub} · ${c.year} · Case ${c.ref}`, "soft");
-    }
+      link(card, c.ref);
+    });
+    wall.mark(cases);
+    wall.play(cases.length ? "found" : "idle");
+    if (!narrow.matches) show(status);
   } catch {
-    status.textContent = "The search didn't work. Check your description is at least 10 characters, then try again.";
+    status.replaceChildren();
+    add(status, "p", "The search didn't work. Check your description is at least 10 characters, then try again.");
+    wall.play("idle");
   }
-  button.disabled = false;
+  buttons.forEach((b) => { b.disabled = false; });
 });
+
+$("examples").addEventListener("click", ({ target }) => {
+  if (!target.dataset.text) return;
+  $("text").value = target.dataset.text;
+  form.requestSubmit();
+});
+
+// The search works without the wall, so a failure only hides it.
+wall.load().catch(() => { $("trend").textContent = ""; });
 </script>
 </body>
 </html>

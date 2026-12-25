@@ -1,4 +1,5 @@
 """Find past cases similar to a description: keyword and meaning search pick 10, a reranker picks the best."""
+import base64
 import os
 import re
 import sqlite3
@@ -87,6 +88,18 @@ def rerank(db, query, ids):
     texts = db.execute(f"SELECT id, substr(reasoning, 1, 300) FROM cases WHERE id IN ({marks})", ids).fetchall()
     scores = reranker().rerank(query, [text for _, text in texts], batch_size=16)
     return sorted(((float(score), i) for score, (i, _) in zip(scores, texts)), reverse=True)
+
+
+@cache
+def wall():
+    """Who won every case, oldest first, as one bit per case, and where each year starts."""
+    db = sqlite3.connect(DB)
+    try:
+        won = [w for (w,) in db.execute("SELECT won FROM cases ORDER BY id")]
+        years = db.execute("SELECT year, MIN(id) FROM cases GROUP BY year ORDER BY year").fetchall()
+    finally:
+        db.close()
+    return {"count": len(won), "won": base64.b64encode(np.packbits(won)).decode(), "years": years}
 
 
 @lru_cache(maxsize=16)  # The AI summary asks for the same search again a moment later.

@@ -6,12 +6,14 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from explain import NOTICE, NoSummary, explain
-from search import search
+from search import search, wall
 
 app = FastAPI()
+app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"))
 log = logging.getLogger("uvicorn.error")
 SUMMARIES_PER_HOUR = 10
 # shortcut: counts live in memory and trust the address the host reports, use a login or CAPTCHA if people abuse it.
@@ -35,6 +37,11 @@ class Query(BaseModel):
 def page():
     html = (Path(__file__).parent / "index.html").read_text(encoding="utf-8")
     return HTMLResponse(html.replace("{{AI_NOTICE}}", NOTICE))
+
+
+@app.get("/api/wall")
+def api_wall():
+    return wall()
 
 
 # POST, not GET: people type health details, which must not end up in URLs and server logs.
