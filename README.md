@@ -1,5 +1,9 @@
 # Has anyone won a case like mine?
 
+**Try it: https://insurance-case-search.onrender.com** (free hosting, so the first visit can take a minute to wake up)
+
+![A search for "breathing machine for sleeping", with an AI summary of why patients won and why they lost](screenshot.png)
+
 Describe a denied health insurance claim and see the five most similar real cases, who won, and why. An AI model can then
 explain in plain English why patients won or lost, with a real quote behind each point. Everything runs free, on your own
 computer or online.
@@ -22,7 +26,8 @@ free and needs no account or key. Without it, search still works and the page sa
 
 `render.yaml` sets up free hosting on [Render](https://render.com), with the AI summaries written by
 [Groq](https://console.groq.com)'s free service instead of Ollama. Neither needs a card. In Render, choose New > Blueprint,
-pick this repository and paste a Groq key when asked for `GROQ_API_KEY`.
+pick this repository and paste a Groq key when asked for `GROQ_API_KEY`. If a later push doesn't update the site, use
+Manual Deploy.
 
 Tested under the free plan's limits (512 MB of memory, a tenth of a processor): a search takes 6-7 seconds, or about 19 for
 the first. Four at once took about 33 seconds. Render also puts the site to sleep after 15 quiet minutes and takes about a
@@ -82,7 +87,8 @@ more and mostly listed facts. The first summary after a break takes 20-25 second
   person limit goes by network address, which can be faked.
 - Online, descriptions go to Groq. It says it doesn't keep them by default but may log some for up to 30 days to investigate
   faults or abuse.
-- The checks of summary quality above used the local model, not Groq's.
+- The check above used the local model. In 6 summaries from Groq's (26 points), 1 point overstated its quotes and about 5
+  added details the quotes didn't show.
 - Similar cases are not a prediction, and this is not legal or medical advice.
 
 Data: [Independent Medical Review Determinations](https://data.chhs.ca.gov/dataset/independent-medical-review-imr-determinations-trend),
