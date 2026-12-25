@@ -4,6 +4,7 @@ import json
 import sqlite3
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
 from unittest.mock import patch
 
@@ -89,6 +90,12 @@ class Explain(unittest.TestCase):
             points = explain.explain("knee mri", self.CASES[:1])
         self.assertEqual(points[0]["sources"], [{"ref": "MN1", "quote": "An MRI helps."}])
         self.assertEqual(urlopen.call_args[0][0].full_url, explain.GROQ_URL)
+
+    def test_the_reason_for_a_refused_request_is_kept(self):
+        body = io.BytesIO(b'{"error": {"message": "limit reached"}}')
+        error = urllib.error.HTTPError("url", 429, "Too Many Requests", {}, body)
+        with patch("urllib.request.urlopen", side_effect=error), self.assertRaisesRegex(OSError, "429: limit reached"):
+            explain.explain("knee mri", self.CASES)
 
 
 class RateLimit(unittest.TestCase):

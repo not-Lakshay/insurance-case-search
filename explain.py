@@ -4,6 +4,7 @@ Uses Groq's free online service when GROQ_API_KEY is set, and otherwise Ollama o
 """
 import json
 import os
+import urllib.error
 import urllib.request
 
 from build import SENTENCE_END
@@ -64,8 +65,16 @@ def ask(messages, schema):
             "options": {"num_ctx": 12288, "num_predict": 1000, "temperature": 0},
         }
     request = urllib.request.Request(url, json.dumps(body).encode(), headers)
-    with urllib.request.urlopen(request, timeout=180) as response:
-        reply = json.load(response)
+    try:
+        with urllib.request.urlopen(request, timeout=180) as response:
+            reply = json.load(response)
+    except urllib.error.HTTPError as e:
+        try:
+            reason = json.load(e)["error"]
+            reason = reason["message"] if isinstance(reason, dict) else reason
+        except (ValueError, KeyError, TypeError):
+            reason = "no reason given"
+        raise OSError(f"{e.code}: {reason}") from e
     choice = reply["choices"][0] if GROQ_KEY else reply
     stopped = choice["finish_reason" if GROQ_KEY else "done_reason"]
     if stopped != "stop":
