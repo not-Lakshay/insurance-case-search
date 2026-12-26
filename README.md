@@ -71,6 +71,25 @@ wording, diagnosis) that California's staff filed each case under, which the sea
 - **Boilerplate matters.** On 500 separate cases, removing "has requested authorization and coverage for" from the query
   raised meaning search from 41.3% to 55.5%.
 
+### Fine-tuning the embedding model
+
+`write_questions.py` and `train.py` teach the embedding model that a request and a *different* case with the same diagnosis
+and treatment belong together. Training used 30,000 cases from before 2025, about 11 minutes on a laptop GPU (RTX 4060).
+The live site doesn't use this model yet.
+
+| Whole search, share of top 5 that is relevant | Original | Fine-tuned | Change (± standard error) |
+|---|---|---|---|
+| Clinical wording, 600 new cases | 54.9% | **60.8%** | **+5.9 ± 0.8 points** |
+| Everyday wording, 50 hand-written questions | 58.0% | 61.2% | +3.2 ± 3.1 points |
+| Everyday wording, 200 AI-written practice questions | **34.5%** | 31.8% | -2.7 ± 1.4 points |
+
+- **The clinical gain is clear. The everyday result is not:** the two sets of questions disagree.
+- **The first attempt failed in an instructive way.** Trained on clinical wording only, the model gained on clinical wording
+  but its meaning search fell from 33.1% to 24.3% on everyday questions. Adding 2,000 training requests rewritten in a
+  patient's words, by a local AI model, recovered part of that (29.1%), and combined search no longer lost ground.
+- One more real question wrongly gets no results (2 of 50 instead of 1).
+- The tuned model is a 34 MB file. Rebuilding the whole index with it took 3.5 minutes on the laptop's processor.
+
 ### Choosing the AI model
 
 On the same four questions, `qwen3.5:4b` took 6-7 seconds and compared wins with losses. The bigger `qwen3:8b` took 9 or
