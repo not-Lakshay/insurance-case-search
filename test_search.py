@@ -127,6 +127,15 @@ class RateLimit(unittest.TestCase):
             self.assertTrue(app.allow("b", 0))
             self.assertTrue(app.allow("a", 3600))
 
+    def test_a_faked_address_does_not_reset_the_limit(self):
+        def seen(**headers):
+            raw = [(k.replace("_", "-").encode(), v.encode()) for k, v in headers.items()]
+            return app.address(app.Request({"type": "http", "client": ("10.0.0.1", 1), "headers": raw}))
+
+        self.assertEqual(seen(cf_connecting_ip="198.51.100.7", x_forwarded_for="203.0.113.1"), "198.51.100.7")
+        self.assertEqual(seen(x_forwarded_for="203.0.113.1"), "10.0.0.1")
+        self.assertEqual(seen(cf_connecting_ip="2001:db8::1"), seen(cf_connecting_ip="2001:db8::2"))
+
 
 if __name__ == "__main__":
     unittest.main()

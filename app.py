@@ -1,4 +1,5 @@
 """Web page and API. Run: uvicorn app:app"""
+import ipaddress
 import logging
 import time
 from collections import defaultdict
@@ -16,8 +17,33 @@ app = FastAPI()
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"))
 log = logging.getLogger("uvicorn.error")
 SUMMARIES_PER_HOUR = 10
-# shortcut: counts live in memory and trust the address the host reports, use a login or CAPTCHA if people abuse it.
+# shortcut: counts live in memory, use a login or CAPTCHA if people abuse it.
 recent = defaultdict(list)
+
+
+@app.middleware("http")
+async def protect(request: Request, call_next):
+    """No other site may show this one in a frame, and browsers must not guess file types."""
+    response = await call_next(request)
+    response.headers.update({
+        "Content-Security-Policy": "frame-ancestors 'none'",
+        "X-Frame-Options": "DENY",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+    })
+    return response
+
+
+def address(request):
+    """The visitor's network address, only from a header that a visitor cannot fake."""
+    # Cloudflare, in front of Render, sets this one itself and refuses requests that bring their own.
+    found = request.headers.get("cf-connecting-ip") or request.client.host
+    try:
+        ip = ipaddress.ip_address(found)
+    except ValueError:
+        return found
+    # One home connection gets a whole /64 of IPv6 addresses, so that counts as one person.
+    return str(ipaddress.ip_network((ip, 64), strict=False)) if ip.version == 6 else found
 
 
 def allow(person, now):
@@ -55,7 +81,7 @@ def api_explain(query: Query, request: Request):
     cases = search(query.text)
     if not cases:
         raise HTTPException(404, "No similar cases to explain.")
-    if not allow(request.client.host, time.time()):
+    if not allow(address(request), time.time()):
         raise HTTPException(429, "You've reached the limit of AI summaries for now. Please try again in an hour.")
     try:
         return explain(query.text, cases)
