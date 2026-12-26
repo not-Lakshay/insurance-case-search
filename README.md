@@ -103,7 +103,7 @@ more and mostly listed facts. The first summary after a break takes 20-25 second
   backed by their quotes. One had it backwards: it listed a stress fracture as a reason for a knee MRI when the quote says
   the opposite.
 - Online, each person gets 10 summaries an hour, and Groq's free plan allows about 100 a day for everyone together. The
-  person limit goes by network address, which can be faked.
+  person limit goes by network address, so people on one network share it.
 - Online, descriptions go to Groq. It says it doesn't keep them by default but may log some for up to 30 days to investigate
   faults or abuse.
 - The check above used the local model. In 6 summaries from Groq's (26 points), 1 point overstated its quotes and about 5
