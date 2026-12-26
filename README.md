@@ -2,7 +2,7 @@
 
 **Try it: https://insurance-case-search.onrender.com** (free hosting, so the first visit can take a minute to wake up)
 
-![Results for "breathing machine for sleeping": an AI summary of why patients won and lost, beside a wall of all 42,573 decisions with the five closest marked](screenshot.png)
+![Results for "breathing machine for sleeping": 2 of 5 won, with a card for each of the five closest cases](screenshot.png)
 
 Describe a denied health insurance claim and see the five most similar real cases, who won, and why. An AI model can then
 explain in plain English why patients won or lost, with a real quote behind each point. Everything runs free, on your own
