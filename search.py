@@ -92,14 +92,13 @@ def rerank(db, query, ids):
 
 @cache
 def wall():
-    """Who won every case, oldest first, as one bit per case, and where each year starts."""
+    """Who won every case, oldest first, as one bit per case."""
     db = sqlite3.connect(DB)
     try:
         won = [w for (w,) in db.execute("SELECT won FROM cases ORDER BY id")]
-        years = db.execute("SELECT year, MIN(id) FROM cases GROUP BY year ORDER BY year").fetchall()
     finally:
         db.close()
-    return {"count": len(won), "won": base64.b64encode(np.packbits(won)).decode(), "years": years}
+    return {"count": len(won), "won": base64.b64encode(np.packbits(won)).decode()}
 
 
 @lru_cache(maxsize=16)  # The AI summary asks for the same search again a moment later.

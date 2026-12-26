@@ -40,17 +40,17 @@ class Search(unittest.TestCase):
         db.executemany("INSERT INTO cases_fts(rowid, reasoning) VALUES (?, ?)", [(0, "knee mri"), (1, "knee mri")])
         self.assertEqual(by_keyword(db, 'knee" AND (NOT mri*', 5, 1), [0])
 
-    def test_wall_has_one_bit_per_case_and_each_years_start(self):
+    def test_wall_has_one_bit_per_case(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "cases.db"
             db = sqlite3.connect(path)
-            db.execute("CREATE TABLE cases (id INTEGER PRIMARY KEY, year, won)")
-            db.executemany("INSERT INTO cases VALUES (?, ?, ?)", [(0, 2001, 1), (1, 2001, 0), (2, 2002, 1)])
+            db.execute("CREATE TABLE cases (id INTEGER PRIMARY KEY, won)")
+            db.executemany("INSERT INTO cases VALUES (?, ?)", [(0, 1), (1, 0), (2, 1)])
             db.commit()
             db.close()
             search.wall.cache_clear()
             with patch.object(search, "DB", path):
-                self.assertEqual(search.wall(), {"count": 3, "won": "oA==", "years": [(2001, 0), (2002, 2)]})
+                self.assertEqual(search.wall(), {"count": 3, "won": "oA=="})
             search.wall.cache_clear()
 
     def test_unrelated_cases_are_dropped(self):
